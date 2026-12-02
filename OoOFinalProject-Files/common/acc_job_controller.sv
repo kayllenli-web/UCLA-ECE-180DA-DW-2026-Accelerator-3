@@ -12,7 +12,6 @@ module acc_job_controller
     output logic [31:0] image_offset_o,
 
     output logic        load_valid_o,
-    input  logic        load_ready_i,
     input  logic        load_done_i,
     input  logic        load_error_i,
 
@@ -44,6 +43,8 @@ module acc_job_controller
     assign busy_o = state_q != IDLE && state_q != DONE;
     assign done_o = state_q == DONE;
     assign error_o = error_q;
+    // The loader owns request acceptance/backpressure. Keep this request high
+    // until its single completion event arrives.
     assign load_valid_o = state_q == LOAD;
     assign conv_start_o = state_q == CONV1 || state_q == CONV2;
     assign conv_layer2_o = state_q == CONV2;
