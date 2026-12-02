@@ -2,7 +2,7 @@
     import acc_pkg::*;
     logic clk = 0, rst_n = 0;
     always #5 clk = ~clk;
-    data_memory_if bus ();
+    acc_load_if bus ();
     logic load_valid = 0, load_ready, load_done, loaded, mem_error;
     logic [31:0] image_offset = 32'h400;
     logic tile_valid, tile_ready, tile_loaded, tile_wr;

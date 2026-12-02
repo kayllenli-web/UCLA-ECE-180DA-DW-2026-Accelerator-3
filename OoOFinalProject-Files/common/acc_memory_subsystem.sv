@@ -4,7 +4,7 @@ module acc_memory_subsystem
     import acc_pkg::conv_index_t;
 (
     input logic clk_i, rst_ni,
-    data_memory_if.client source,
+    acc_load_if.client source,
     input logic load_valid_i,
     output logic load_ready_o,
     input logic [31:0] img_base_i, wgt_base_i, param_base_i, image_offset_i,

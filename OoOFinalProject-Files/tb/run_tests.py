@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ['accelerator_pkg', 'acc_pkg', 'data_memory_if', 'acc_mac_unit',
+SOURCES = ['accelerator_pkg', 'acc_pkg', 'acc_load_if', 'acc_mac_unit',
            'acc_accumulator', 'acc_pe_array', 'acc_requant_relu', 'acc_pool2x2',
            'acc_tile_scratchpad', 'acc_conv_schedule', 'acc_operand_stage',
            'acc_memory_subsystem']
