@@ -36,6 +36,15 @@ module acc_memory_subsystem
     input logic [ACT_A_ADDR_W-1:0] feature_rd_addr_i,
     output logic feature_rd_valid_o,
     output act_t feature_rd_data_o,
+    input logic fc_req_valid_i,
+    output logic fc_req_ready_o,
+    input logic [$clog2(FC_O)-1:0] fc_class_i,
+    input logic [$clog2(FLAT)-1:0] fc_input_i,
+    output logic fc_rsp_valid_o,
+    input logic fc_rsp_ready_i,
+    output act_t fc_activation_o,
+    output wgt_t fc_weight_o,
+    output logic fc_error_o,
     input logic [PARAM_ADDR_W-1:0] param_addr_i,
     output logic [31:0] param_data_o
 );
@@ -56,8 +65,8 @@ module acc_memory_subsystem
     logic tile_layer2_q;
     act_t patch_data_q;
     int unsigned patch_u, patch_v, patch_ic, patch_addr, weight_addr;
-    int unsigned limit_words;
-    logic feature_bad, patch_bad, weight_bad;
+    int unsigned limit_words, fc_weight_addr;
+    logic feature_bad, patch_bad, weight_bad, fc_bad;
 
     assign load_ready_o = rst_ni && load_q == IDLE && tile_q == T_IDLE && !weight_valid_o;
     assign tile_ready_o = rst_ni && loaded_o && load_q == IDLE && tile_q == T_IDLE && !load_valid_i;
@@ -67,6 +76,8 @@ module acc_memory_subsystem
     assign tile_wr_data_o = patch_data_q;
     assign weight_req_ready_o = rst_ni && loaded_o && load_q == IDLE && !load_valid_i && (!weight_valid_o || weight_ready_i);
     assign feature_wr_ready_o = rst_ni && load_q == IDLE && tile_q == T_IDLE && !load_valid_i && !tile_valid_i;
+    assign fc_req_ready_o = rst_ni && loaded_o && load_q == IDLE && !load_valid_i
+        && (!fc_rsp_valid_o || fc_rsp_ready_i);
     assign param_data_o = loaded_o ? param_q[param_addr_i] : '0;
 
     always_comb begin
@@ -101,6 +112,9 @@ module acc_memory_subsystem
             || int'(weight_index_i.ky) >= C1_K || int'(weight_index_i.kx) >= C1_K || weight_addr >= WGT_MEM_BYTES;
         feature_bad = !((feature_wr_sel_i == MEM_ACT_A && int'(feature_wr_addr_i) < ACT_A_BYTES)
             || (feature_wr_sel_i == MEM_ACT_B && int'(feature_wr_addr_i) < ACT_B_BYTES));
+        fc_weight_addr = WGT_FC_BASE + int'(fc_class_i)*FLAT + int'(fc_input_i);
+        fc_bad = int'(fc_class_i) >= FC_O || int'(fc_input_i) >= FLAT
+            || fc_weight_addr >= WGT_MEM_BYTES || !b_valid_q[ACT_B_ADDR_W'(fc_input_i)];
     end
 
     always_ff @(posedge clk_i) begin
@@ -112,6 +126,7 @@ module acc_memory_subsystem
             loaded_o <= 0; load_done_o <= 0; tile_loaded_o <= 0; error_o <= 0;
             weight_valid_o <= 0; weight_error_o <= 0; weight_o <= '0;
             feature_rd_valid_o <= 0; feature_rd_data_o <= '0;
+            fc_rsp_valid_o <= 0; fc_activation_o <= '0; fc_weight_o <= '0; fc_error_o <= 0;
             a_valid_q <= '0; b_valid_q <= '0;
             img_base_q <= '0; wgt_base_q <= '0; param_base_q <= '0; offset_q <= '0;
             region_q <= 0; word_q <= 0; patch_q <= 0;
@@ -120,6 +135,7 @@ module acc_memory_subsystem
             load_done_o <= 0; tile_loaded_o <= 0; error_o <= 0;
             feature_rd_valid_o <= 0;
             if (weight_valid_o && weight_ready_i) weight_valid_o <= 0;
+            if (fc_rsp_valid_o && fc_rsp_ready_i) fc_rsp_valid_o <= 0;
             case (load_q)
                 IDLE: if (load_valid_i && load_ready_o) begin
                     loaded_o <= 0;
@@ -204,6 +220,12 @@ module acc_memory_subsystem
                 end else if (feature_rd_sel_i == MEM_ACT_B && int'(feature_rd_addr_i) < ACT_B_BYTES && b_valid_q[ACT_B_ADDR_W'(feature_rd_addr_i)]) begin
                     feature_rd_data_o <= b_q[ACT_B_ADDR_W'(feature_rd_addr_i)]; feature_rd_valid_o <= 1;
                 end else error_o <= 1;
+            end
+            if (fc_req_valid_i && fc_req_ready_o) begin
+                fc_rsp_valid_o <= 1;
+                fc_error_o <= fc_bad;
+                fc_activation_o <= fc_bad ? '0 : b_q[ACT_B_ADDR_W'(fc_input_i)];
+                fc_weight_o <= fc_bad ? '0 : wgt_q[fc_weight_addr];
             end
         end
     end

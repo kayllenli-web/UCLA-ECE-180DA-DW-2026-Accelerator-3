@@ -40,6 +40,11 @@
     mem_sel_e feature_client_sel;
     logic [ACT_A_ADDR_W-1:0] feature_client_addr;
     act_t feature_client_data;
+    logic fc_req = 0, fc_req_ready, fc_rsp_valid, fc_rsp_ready = 0, fc_rsp_error;
+    logic [$clog2(FC_O)-1:0] fc_class = '0;
+    logic [$clog2(FLAT)-1:0] fc_input = '0;
+    act_t fc_activation;
+    wgt_t fc_weight;
     logic [PARAM_ADDR_W-1:0] param_addr = '0;
     logic [31:0] param_data;
     int cycles = 0;
@@ -151,6 +156,9 @@
         .feature_wr_sel_i(feature_sel), .feature_wr_addr_i(feature_addr), .feature_wr_data_i(feature_data),
         .feature_rd_en_i(feature_rd), .feature_rd_sel_i(feature_sel), .feature_rd_addr_i(feature_addr),
         .feature_rd_valid_o(feature_valid), .feature_rd_data_o(feature_read),
+        .fc_req_valid_i(fc_req), .fc_req_ready_o(fc_req_ready), .fc_class_i(fc_class), .fc_input_i(fc_input),
+        .fc_rsp_valid_o(fc_rsp_valid), .fc_rsp_ready_i(fc_rsp_ready), .fc_activation_o(fc_activation),
+        .fc_weight_o(fc_weight), .fc_error_o(fc_rsp_error),
         .param_addr_i(param_addr), .param_data_o(param_data)
     );
     acc_tile_scratchpad tile (
