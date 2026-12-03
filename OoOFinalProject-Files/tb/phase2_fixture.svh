@@ -47,6 +47,11 @@
     wgt_t fc_weight;
     logic [PARAM_ADDR_W-1:0] param_addr = '0;
     logic [31:0] param_data;
+    logic [PARAM_ADDR_W-1:0] param_aux_addr = '0;
+    logic [31:0] param_aux_data;
+    logic result_wr = 0, result_wr_ready;
+    logic [RES_ADDR_W-1:0] result_addr = '0;
+    logic [31:0] result_data = '0;
     int cycles = 0;
     bit pending = 0, fail_read = 0, bad_magic = 0;
     int bus_delay = 0;
@@ -159,7 +164,10 @@
         .fc_req_valid_i(fc_req), .fc_req_ready_o(fc_req_ready), .fc_class_i(fc_class), .fc_input_i(fc_input),
         .fc_rsp_valid_o(fc_rsp_valid), .fc_rsp_ready_i(fc_rsp_ready), .fc_activation_o(fc_activation),
         .fc_weight_o(fc_weight), .fc_error_o(fc_rsp_error),
-        .param_addr_i(param_addr), .param_data_o(param_data)
+        .param_addr_i(param_addr), .param_data_o(param_data),
+        .param_aux_addr_i(param_aux_addr), .param_aux_data_o(param_aux_data),
+        .result_wr_valid_i(result_wr), .result_wr_ready_o(result_wr_ready),
+        .result_wr_addr_i(result_addr), .result_wr_data_i(result_data)
     );
     acc_tile_scratchpad tile (
         .clk_i(clk), .rst_ni(rst_n), .wr_en_i(tile_wr), .wr_bank_i(tile_bank), .wr_addr_i(tile_addr), .wr_data_i(tile_data),

@@ -47,6 +47,12 @@ module acc_memory_subsystem
     output logic fc_error_o,
     input logic [PARAM_ADDR_W-1:0] param_addr_i,
     output logic [31:0] param_data_o
+    ,input logic [PARAM_ADDR_W-1:0] param_aux_addr_i,
+    output logic [31:0] param_aux_data_o,
+    input logic result_wr_valid_i,
+    output logic result_wr_ready_o,
+    input logic [RES_ADDR_W-1:0] result_wr_addr_i,
+    input logic [31:0] result_wr_data_i
 );
     typedef enum logic [2:0] {IDLE, REQUEST, RESPONSE, DRAIN} load_e;
     typedef enum logic [1:0] {T_IDLE, T_READ, T_WRITE, T_DONE} tile_e;
@@ -54,7 +60,7 @@ module acc_memory_subsystem
     tile_e tile_q;
     act_t img_q [IMG_MEM_BYTES];
     wgt_t wgt_q [WGT_MEM_BYTES];
-    logic [31:0] param_q [PARAM_WORDS];
+    logic [31:0] param_q [PARAM_WORDS], res_q [RES_WORDS];
     act_t a_q [ACT_A_BYTES], b_q [ACT_B_BYTES];
     logic [ACT_A_BYTES-1:0] a_valid_q;
     logic [ACT_B_BYTES-1:0] b_valid_q;
@@ -79,6 +85,8 @@ module acc_memory_subsystem
     assign fc_req_ready_o = rst_ni && loaded_o && load_q == IDLE && !load_valid_i
         && (!fc_rsp_valid_o || fc_rsp_ready_i);
     assign param_data_o = loaded_o ? param_q[param_addr_i] : '0;
+    assign param_aux_data_o = loaded_o ? param_q[param_aux_addr_i] : '0;
+    assign result_wr_ready_o = rst_ni && load_q == IDLE && tile_q == T_IDLE && !load_valid_i;
 
     always_comb begin
         source.request_valid = rst_ni && load_q == REQUEST;
@@ -227,6 +235,7 @@ module acc_memory_subsystem
                 fc_activation_o <= fc_bad ? '0 : b_q[ACT_B_ADDR_W'(fc_input_i)];
                 fc_weight_o <= fc_bad ? '0 : wgt_q[fc_weight_addr];
             end
+            if (result_wr_valid_i && result_wr_ready_o) res_q[result_wr_addr_i] <= result_wr_data_i;
         end
     end
 endmodule
