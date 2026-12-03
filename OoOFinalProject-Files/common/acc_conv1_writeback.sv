@@ -44,7 +44,14 @@ module acc_conv1_writeback
         done_o = state_q == POOL && feature_ready_i;
     end
     always_ff @(posedge clk_i) begin
-        if (!rst_ni) begin state_q <= IDLE; lane_q <= '0; index_q <= '0; bias_q <= '0; shift_q <= '0; error_o <= 0; end
+        if (!rst_ni) begin
+            state_q <= IDLE;
+            lane_q <= '0;
+            index_q <= '0;
+            bias_q <= '0;
+            shift_q <= '0;
+            error_o <= 0;
+        end
         else case (state_q)
             IDLE: if (result_valid_i) begin
                 error_o <= int'(index_i.oc) >= C1_OC || int'(index_i.py) >= P1_H || int'(index_i.px) >= P1_W;
