@@ -28,10 +28,18 @@
     wgt_t aligned_weight;
     conv_index_t out_index;
     sum_t sums [4];
-    logic feature_wr = 0, feature_ready, feature_rd = 0, feature_valid;
-    mem_sel_e feature_sel = MEM_ACT_B;
-    logic [ACT_A_ADDR_W-1:0] feature_addr = '0;
-    act_t feature_data = '0, feature_read;
+    logic feature_wr, feature_ready, feature_rd = 0, feature_valid;
+    mem_sel_e feature_sel;
+    logic [ACT_A_ADDR_W-1:0] feature_addr;
+    act_t feature_data, feature_read;
+    logic feature_manual_wr = 0;
+    mem_sel_e feature_manual_sel = MEM_ACT_B;
+    logic [ACT_A_ADDR_W-1:0] feature_manual_addr = '0;
+    act_t feature_manual_data = '0;
+    logic feature_client_enable = 0, feature_client_valid, feature_client_ready;
+    mem_sel_e feature_client_sel;
+    logic [ACT_A_ADDR_W-1:0] feature_client_addr;
+    act_t feature_client_data;
     logic [PARAM_ADDR_W-1:0] param_addr = '0;
     logic [31:0] param_data;
     int cycles = 0;
@@ -46,6 +54,14 @@
     act_t saved_pixels [4];
     logic manual_weight = 0, manual_weight_valid = 0, manual_weight_ready = 0;
     conv_index_t manual_weight_index = '0;
+
+    always_comb begin
+        feature_wr = feature_client_enable ? feature_client_valid : feature_manual_wr;
+        feature_sel = feature_client_enable ? feature_client_sel : feature_manual_sel;
+        feature_addr = feature_client_enable ? feature_client_addr : feature_manual_addr;
+        feature_data = feature_client_enable ? feature_client_data : feature_manual_data;
+    end
+    assign feature_client_ready = feature_ready;
 
     function automatic act_t image_byte(input int addr);
         return 8'(addr*7+3);
@@ -172,12 +188,12 @@
         @(negedge clk);
     endtask
     task automatic fill_features();
-        @(negedge clk); feature_sel = MEM_ACT_B;
+        @(negedge clk); feature_manual_sel = MEM_ACT_B;
         for (int addr = 0; addr < P1_ELEMS; addr++) begin
-            feature_wr = 1; feature_addr = ACT_A_ADDR_W'(addr); feature_data = feature_byte(addr);
+            feature_manual_wr = 1; feature_manual_addr = ACT_A_ADDR_W'(addr); feature_manual_data = feature_byte(addr);
             do @(posedge clk); while (!feature_ready);
             @(negedge clk);
         end
-        feature_wr = 0;
+        feature_manual_wr = 0;
     endtask
     initial begin #20000000; $fatal(1, "Fixture timeout"); end

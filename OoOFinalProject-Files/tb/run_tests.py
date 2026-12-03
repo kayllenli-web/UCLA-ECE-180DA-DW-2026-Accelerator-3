@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ['accelerator_pkg', 'acc_pkg', 'acc_load_if', 'acc_job_controller', 'acc_mac_unit',
            'acc_accumulator', 'acc_pe_array', 'acc_requant_relu', 'acc_pool2x2',
            'acc_tile_scratchpad', 'acc_conv_schedule', 'acc_operand_stage',
-           'acc_memory_subsystem', 'acc_conv1_writeback']
+           'acc_memory_subsystem', 'acc_conv1_writeback', 'acc_conv2_writeback']
 TESTS = sorted(p.stem[3:] for p in (ROOT / 'tb').glob('tb_acc_*.sv'))
 
 
