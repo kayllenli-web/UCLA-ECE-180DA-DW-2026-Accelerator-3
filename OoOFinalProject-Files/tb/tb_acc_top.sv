@@ -6,6 +6,7 @@ module tb_acc_top;
     logic pending = 0;
     logic [31:0] pending_data;
     int cycles = 0;
+    int job_start_cycles;
 
     always #5 clk = ~clk;
     assign bus.request_ready = !pending;
@@ -65,9 +66,11 @@ module tb_acc_top;
         @(negedge clk);
         csr.length = IMG_PIXELS;
         csr.activate = 1;
+        job_start_cycles = cycles;
         while (!csr.done && cycles < 300000) @(negedge clk);
         if (!csr.done || csr.error || dut.memory.res_q[RES_MAGIC] != MAGIC)
             $fatal(1, "top completion done=%b error=%b magic=%h", csr.done, csr.error, dut.memory.res_q[RES_MAGIC]);
+        $display("tb_acc_top: E2E cycles=%0d", cycles-job_start_cycles);
         repeat (2) @(posedge clk);
         if (!csr.done) $fatal(1, "done did not hold");
         @(negedge clk);
