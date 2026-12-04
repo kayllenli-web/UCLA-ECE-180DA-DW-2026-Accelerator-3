@@ -3,7 +3,9 @@ module tb_acc_conv1_writeback;
     logic clk=0, rst_n=0, valid=0, ready=0, fvalid, fready=0, done, error;
     conv_index_t index; sum_t sums [LANES]; acc_t bias; logic [5:0] shift;
     mem_sel_e sel; logic [ACT_A_ADDR_W-1:0] addr; act_t data;
+    int cycles = 0;
     always #5 clk=~clk;
+    always @(posedge clk) cycles++;
     acc_conv1_writeback dut (.clk_i(clk),.rst_ni(rst_n),.result_valid_i(valid),.result_ready_o(ready),.index_i(index),.sums_i(sums),.bias_i(bias),.shift_i(shift),.feature_valid_o(fvalid),.feature_ready_i(fready),.feature_sel_o(sel),.feature_addr_o(addr),.feature_data_o(data),.done_o(done),.error_o(error));
     task automatic tick; @(posedge clk); #1; endtask
     initial begin
@@ -17,6 +19,6 @@ module tb_acc_conv1_writeback;
             tick();
         end
         @(negedge clk); if(sel!=MEM_ACT_B || addr!=11'd171 || data!=4 || !done) $fatal(1,"pool write");
-        $display("tb_acc_conv1_writeback: PASS"); $finish;
+        $display("tb_acc_conv1_writeback: PASS fixture cycles=%0d", cycles); $finish;
     end
 endmodule

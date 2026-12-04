@@ -65,7 +65,13 @@ def main():
                 except OSError as error:
                     log.write('\nSimulation could not start: ' + str(error) + '\n')
                     raise
-        print(test + ': ' + ('LINT PASS' if args.lint else 'PASS'), flush=True)
+        status = 'LINT PASS' if args.lint else 'PASS'
+        if not args.lint:
+            for line in reversed(log_path.read_text(encoding='utf-8').splitlines()):
+                if 'cycles=' in line:
+                    status += ' — ' + line.strip()
+                    break
+        print(test + ': ' + status, flush=True)
 
 
 if __name__ == '__main__':

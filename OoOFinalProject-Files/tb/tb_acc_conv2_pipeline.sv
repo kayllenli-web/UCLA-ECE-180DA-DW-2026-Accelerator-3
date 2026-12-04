@@ -91,7 +91,7 @@ module tb_acc_conv2_pipeline;
         @(negedge clk);
         if (pool_count != P2_ELEMS || wb_error)
             $fatal(1, "Conv2 pipeline Pool2 writes=%0d error=%b", pool_count, wb_error);
-        $display("tb_acc_conv2_pipeline: PASS raw Conv2, preserved Pool1, flushed Pool2");
+        $display("tb_acc_conv2_pipeline: PASS raw Conv2, preserved Pool1, flushed Pool2; fixture cycles=%0d", cycles);
         $finish;
     end
 endmodule

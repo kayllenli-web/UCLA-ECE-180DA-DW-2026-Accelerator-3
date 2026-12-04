@@ -70,7 +70,7 @@ module tb_acc_memory_subsystem;
         while (!load_ready) @(negedge clk);
         if (loaded) $fatal(1, "Reset kept loaded state");
         load_caches(); patch(0, 0, 0);
-        $display("tb_acc_memory_subsystem: PASS loads, patches, features, errors and reset drain");
+        $display("tb_acc_memory_subsystem: PASS loads, patches, features, errors and reset drain; fixture cycles=%0d", cycles);
         $finish;
     end
 endmodule

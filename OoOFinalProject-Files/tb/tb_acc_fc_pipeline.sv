@@ -61,7 +61,7 @@ module tb_acc_fc_pipeline;
             $fatal(1, "FC pipeline requests=%0d logits=%0d prediction=%0d error=%b",
                    fc_requests, logits, prediction, fc_error);
         @(negedge clk); fc_start = 0;
-        $display("tb_acc_fc_pipeline: PASS Pool2 reads, FC weights, logits and argmax");
+        $display("tb_acc_fc_pipeline: PASS Pool2 reads, FC weights, logits and argmax; fixture cycles=%0d", cycles);
         $finish;
     end
 endmodule

@@ -61,7 +61,7 @@ module tb_acc_phase2;
         run_layer(0);
         fill_features(); run_layer(1);
         reset_local(); image_offset = 0; load_caches(); run_layer(0);
-        $display("tb_acc_phase2: PASS all taps, aligned operands, MAC sums, stalls and both image slots");
+        $display("tb_acc_phase2: PASS all taps, aligned operands, MAC sums, stalls and both image slots; fixture cycles=%0d", cycles);
         $finish;
     end
 endmodule
