@@ -1,4 +1,8 @@
-// Local caches with one outstanding external word read
+
+// =================================================================
+// load external words then serve local patch and operand requests
+// this version also serves fully connected operands and accepts result writes
+// =================================================================
 module acc_memory_subsystem
     import accelerator_pkg::*;
     import acc_pkg::conv_index_t;
@@ -54,6 +58,11 @@ module acc_memory_subsystem
     input logic [RES_ADDR_W-1:0] result_wr_addr_i,
     input logic [31:0] result_wr_data_i
 );
+
+    // =================================================================
+    // use separate state machines for external loading and local patch copying
+    // valid bits mark which intermediate feature bytes have been written
+    // =================================================================
     typedef enum logic [2:0] {IDLE, REQUEST, RESPONSE, DRAIN} load_e;
     typedef enum logic [1:0] {T_IDLE, T_READ, T_WRITE, T_DONE} tile_e;
     load_e load_q;
@@ -74,6 +83,11 @@ module acc_memory_subsystem
     int unsigned limit_words, fc_weight_addr;
     logic feature_bad, patch_bad, weight_bad, fc_bad;
 
+    // =================================================================
+    // ready signals control which clients can use local storage
+    // a response slot can accept another request when empty or being consumed
+    // the controller must sequence jobs and avoid reloading with a pending fully connected response
+    // =================================================================
     assign load_ready_o = rst_ni && load_q == IDLE && tile_q == T_IDLE && !weight_valid_o;
     assign tile_ready_o = rst_ni && loaded_o && load_q == IDLE && tile_q == T_IDLE && !load_valid_i;
     assign tile_wr_en_o = rst_ni && tile_q == T_WRITE;
@@ -88,6 +102,11 @@ module acc_memory_subsystem
     assign param_aux_data_o = loaded_o ? param_q[param_aux_addr_i] : '0;
     assign result_wr_ready_o = rst_ni && load_q == IDLE && tile_q == T_IDLE && !load_valid_i;
 
+    // =================================================================
+    // calculate external word addresses and local byte addresses
+    // patch origins move two pixels per tile and use channel first feature layout
+    // bounds checks reject invalid coordinates and unwritten features
+    // =================================================================
     always_comb begin
         source.request_valid = rst_ni && load_q == REQUEST;
         source.write = 0;
@@ -125,9 +144,13 @@ module acc_memory_subsystem
             || fc_weight_addr >= WGT_MEM_BYTES || !b_valid_q[ACT_B_ADDR_W'(fc_input_i)];
     end
 
+    // =================================================================
+    // reset clears control state and feature valid bits
+    // an already accepted external read must be drained before another load
+    // completion and error outputs are pulses that the controller must capture
+    // =================================================================
     always_ff @(posedge clk_i) begin
         if (!rst_ni) begin
-            // Drain an accepted read before allowing another load
             if (load_q == RESPONSE || load_q == DRAIN) load_q <= DRAIN;
             else load_q <= IDLE;
             tile_q <= T_IDLE;
@@ -144,6 +167,12 @@ module acc_memory_subsystem
             feature_rd_valid_o <= 0;
             if (weight_valid_o && weight_ready_i) weight_valid_o <= 0;
             if (fc_rsp_valid_o && fc_rsp_ready_i) fc_rsp_valid_o <= 0;
+
+            // =================================================================
+            // load image, weights and parameters one word at a time
+            // check alignment and address wrap before starting
+            // unpack image and weight words with the lowest byte first
+            // =================================================================
             case (load_q)
                 IDLE: if (load_valid_i && load_ready_o) begin
                     loaded_o <= 0;
@@ -185,6 +214,11 @@ module acc_memory_subsystem
                 default: load_q <= IDLE;
             endcase
 
+            // =================================================================
+            // copy each patch byte through separate read and write states
+            // conv1 copies 36 bytes and conv2 copies 108
+            // patch completion can also report an error so check both outputs
+            // =================================================================
             case (tile_q)
                 T_IDLE: if (tile_valid_i && tile_ready_o) begin
                     if (int'(tile_index_i.py) >= (tile_layer2_i ? P2_H : P1_H)
@@ -210,6 +244,10 @@ module acc_memory_subsystem
                 default: tile_q <= T_IDLE;
             endcase
 
+            // =================================================================
+            // buffer one convolution weight response until accepted
+            // feature writes set valid bits and feature reads require initialized data
+            // =================================================================
             if (weight_req_valid_i && weight_req_ready_o) begin
                 weight_valid_o <= 1; weight_error_o <= weight_bad;
                 weight_o <= weight_bad ? '0 : wgt_q[weight_addr];
@@ -229,6 +267,12 @@ module acc_memory_subsystem
                     feature_rd_data_o <= b_q[ACT_B_ADDR_W'(feature_rd_addr_i)]; feature_rd_valid_o <= 1;
                 end else error_o <= 1;
             end
+
+            // =================================================================
+            // pair one flattened pooled activation with its class weight
+            // hold the response until accepted and return zero with an error for bad requests
+            // result writes update local result storage on their own handshake
+            // =================================================================
             if (fc_req_valid_i && fc_req_ready_o) begin
                 fc_rsp_valid_o <= 1;
                 fc_error_o <= fc_bad;

@@ -1,3 +1,8 @@
+
+// =================================================================
+// check every accepted tap against a separate expected coordinate sequence
+// force stalls and confirm the scheduler holds its request
+// =================================================================
 module tb_acc_conv_schedule;
     import accelerator_pkg::*;
     import acc_pkg::*;
@@ -9,6 +14,10 @@ module tb_acc_conv_schedule;
     always #5 clk_i = ~clk_i;
     acc_conv_schedule dut (.*);
 
+    // =================================================================
+    // run a whole layer with modeled loading and result delays
+    // conv1 needs 10800 taps and conv2 needs 3600
+    // =================================================================
     task automatic run_layer(input bit layer2);
         int count, tiles, tick, load_wait, result_wait;
         int pmax, channels, expected_count;
@@ -20,6 +29,11 @@ module tb_acc_conv_schedule;
         count = 0; tiles = 0; tick = 0; load_wait = 0; result_wait = 0;
         expected = '0; tile_stalled = 0; tap_stalled = 0;
         @(negedge clk_i); layer2_i = layer2; start_i = 1;
+
+        // =================================================================
+        // change stimulus on falling edges and check handshakes on rising edges
+        // vary ready signals to force backpressure
+        // =================================================================
         while (!done_o && tick < 100000) begin
             @(negedge clk_i);
             tile_ready_i = tick%4 == 0;
@@ -32,6 +46,11 @@ module tb_acc_conv_schedule;
             if ((tile_stalled || tap_stalled) && index_o !== held)
                 $fatal(1, "Indices moved during stall");
             if (tile_valid_o && tile_ready_i) begin tiles++; load_wait = 4; end
+
+            // =================================================================
+            // compare the tap and boundary flags before advancing the reference counters
+            // the reference visits kernel columns, rows, channels, filters and tiles
+            // =================================================================
             if (tap_valid_o && tap_ready_i) begin
                 if (index_o !== expected) $fatal(1, "Coordinate mismatch at tap %0d", count);
                 if (first_o !== (expected.ic == 0 && expected.ky == 0 && expected.kx == 0)) $fatal;
@@ -62,6 +81,11 @@ module tb_acc_conv_schedule;
             tick++;
             #1;
         end
+
+        // =================================================================
+        // check final tap and tile counts and make sure done stays high while start is held
+        // lower start before the next run
+        // =================================================================
         if (!done_o || count != expected_count || tiles != pmax*pmax)
             $fatal(1, "Layer counts wrong count=%0d tiles=%0d", count, tiles);
         repeat (3) begin @(posedge clk_i); #1; if (!done_o) $fatal; end
@@ -71,6 +95,9 @@ module tb_acc_conv_schedule;
         $display("layer %0d: %0d taps, %0d tiles", layer2+1, count, tiles);
     endtask
 
+    // =================================================================
+    // run conv1, conv2 and conv1 again to check restart
+    // =================================================================
     initial begin
         repeat (2) @(negedge clk_i); rst_ni = 1;
         run_layer(0); run_layer(1); run_layer(0);

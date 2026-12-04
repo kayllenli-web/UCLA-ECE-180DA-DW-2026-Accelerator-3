@@ -1,3 +1,8 @@
+
+// =================================================================
+// check all 75 taps of a three channel patch
+// delay pixels and weights independently then stall the completed output
+// =================================================================
 module tb_acc_operand_stage;
     import accelerator_pkg::*;
     import acc_pkg::*;
@@ -17,10 +22,18 @@ module tb_acc_operand_stage;
     assign weight_req_ready_i = cycle%3 != 0 && weight_delay == 0 && !weight_valid_i;
     acc_operand_stage dut (.*);
 
+    // =================================================================
+    // generate a repeatable signed weight from the tap coordinates
+    // this makes a weight from the wrong tap easy to detect
+    // =================================================================
     function automatic int weight_for(input conv_index_t idx);
         return -60 + 10*int'(idx.oc) + 3*int'(idx.ic) + int'(idx.ky) - int'(idx.kx);
     endfunction
 
+    // =================================================================
+    // model delayed pixel and weight responses
+    // save requested addresses before waiting so later signals cannot change the response
+    // =================================================================
     always @(posedge clk_i) begin
         cycle <= cycle + 1;
         if (!rst_ni) begin
@@ -56,6 +69,11 @@ module tb_acc_operand_stage;
         end
     end
 
+    // =================================================================
+    // offer one tap and wait for acceptance
+    // keep output ready low for three cycles and check pixels, weight and metadata
+    // clear must not repeat during that output stall
+    // =================================================================
     task automatic send_tap(input int ic, ky, kx);
         int guard;
         @(negedge clk_i);
@@ -83,6 +101,10 @@ module tb_acc_operand_stage;
         @(negedge clk_i); out_ready_i = 0;
     endtask
 
+    // =================================================================
+    // visit all channels and kernel positions and expect exactly one clear
+    // the timeout catches a stuck request or response
+    // =================================================================
     initial begin
         index_i = '0;
         repeat (2) @(negedge clk_i); rst_ni = 1;

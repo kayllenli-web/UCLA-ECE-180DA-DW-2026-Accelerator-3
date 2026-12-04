@@ -1,3 +1,7 @@
+
+// =================================================================
+// check all 128 locations, registered read timing and reset behavior
+// =================================================================
 module tb_acc_tile_scratchpad;
     import accelerator_pkg::*;
     logic clk_i = 0, rst_ni = 0, wr_en_i = 0, rd_en_i = 0;
@@ -12,6 +16,10 @@ module tb_acc_tile_scratchpad;
         foreach (rd_addr_i[b]) rd_addr_i[b] = '0;
         repeat (2) @(negedge clk_i);
         rst_ni = 1;
+
+        // =================================================================
+        // write a different byte to every bank and address so mixups are visible
+        // =================================================================
         for (int addr = 0; addr < 32; addr++) begin
             for (int bank = 0; bank < 4; bank++) begin
                 wr_en_i = 1; wr_bank_i = 2'(bank); wr_addr_i = 5'(addr);
@@ -20,6 +28,11 @@ module tb_acc_tile_scratchpad;
             end
         end
         wr_en_i = 0;
+
+        // =================================================================
+        // read different addresses across the banks and compare exact bytes
+        // wait just past the rising edge so nonblocking updates have settled
+        // =================================================================
         for (int addr = 0; addr < 32; addr++) begin
             rd_en_i = 1;
             for (int bank = 0; bank < 4; bank++) rd_addr_i[bank] = 5'((addr+bank)%32);
@@ -32,6 +45,11 @@ module tb_acc_tile_scratchpad;
                     $fatal(1, "Bank or address mismatch");
             @(negedge clk_i);
         end
+
+        // =================================================================
+        // check that valid drops when reads stop and during reset
+        // read again after reset to confirm the stored bytes survived
+        // =================================================================
         rd_en_i = 0;
         @(posedge clk_i); #1;
         if (rd_valid_o) $fatal(1, "Valid did not clear");

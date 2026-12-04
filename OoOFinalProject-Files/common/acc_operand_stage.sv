@@ -1,4 +1,8 @@
-// One buffered tap with independent pixel and weight responses
+
+// =================================================================
+// buffer one tap while its pixels and weight arrive separately
+// keep data and metadata stable until the consumer accepts the bundle
+// =================================================================
 module acc_operand_stage
     import accelerator_pkg::act_t;
     import accelerator_pkg::wgt_t;
@@ -29,6 +33,11 @@ module acc_operand_stage
     output conv_index_t index_o,
     output logic first_o, last_o, error_o
 );
+
+    // =================================================================
+    // save the tap index and flags when it is accepted
+    // track requests sent separately from responses received
+    // =================================================================
     typedef enum logic [1:0] {IDLE, FETCH, CLEAR, OUTPUT} state_e;
     state_e state_q;
     conv_index_t index_q;
@@ -38,6 +47,11 @@ module acc_operand_stage
     wgt_t weight_data_q;
     int unsigned u, v, bank;
 
+    // =================================================================
+    // accept a new tap only while idle and send each request once
+    // only accept a weight response after its request was accepted
+    // the consumer must use valid and ready together and check the error flag
+    // =================================================================
     assign tap_ready_o = rst_ni && state_q == IDLE;
     assign rd_en_o = rst_ni && state_q == FETCH && !rd_sent_q;
     assign weight_req_valid_o = rst_ni && state_q == FETCH && !weight_sent_q;
@@ -52,6 +66,11 @@ module acc_operand_stage
     assign error_o = error_q;
     assign weight_o = weight_data_q;
 
+    // =================================================================
+    // map each spatial lane to its pixel using row and column parity
+    // each channel has nine addresses per bank
+    // reorder the returned bank bytes into the right lane order
+    // =================================================================
     always_comb begin
         for (int b = 0; b < 4; b++) rd_addr_o[b] = '0;
         for (int lane = 0; lane < 4; lane++) begin
@@ -63,6 +82,10 @@ module acc_operand_stage
         end
     end
 
+    // =================================================================
+    // reset clears saved state and buffered responses
+    // idle captures the tap before the scheduler can move on
+    // =================================================================
     always_ff @(posedge clk_i) begin
         if (!rst_ni) begin
             state_q <= IDLE;
@@ -81,6 +104,11 @@ module acc_operand_stage
                 pixels_q <= 0; weight_q <= 0; error_q <= 0;
                 state_q <= FETCH;
             end
+
+            // =================================================================
+            // capture pixel and weight responses independently
+            // saved valid flags become visible after the edge so completion is noticed next cycle
+            // =================================================================
             FETCH: begin
                 if (rd_en_o) rd_sent_q <= 1;
                 if (weight_req_valid_o && weight_req_ready_i) weight_sent_q <= 1;
@@ -96,6 +124,11 @@ module acc_operand_stage
                 if (pixels_q && weight_q)
                     state_q <= first_q ? CLEAR : OUTPUT;
             end
+
+            // =================================================================
+            // clear the lane sums on a separate edge before the first product is added
+            // hold the completed output until ready then return to idle
+            // =================================================================
             CLEAR: state_q <= OUTPUT;
             OUTPUT: if (out_ready_i) state_q <= IDLE;
             default: state_q <= IDLE;
