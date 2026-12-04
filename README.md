@@ -1,77 +1,47 @@
 # Group 3 CNN Accelerator
 
-Four-lane CNN accelerator for ECE 180DA/DW, targeting an FPGA
-The current tests cover arithmetic, local memory, convolution scheduling and operand alignment
-The full inference top and processor integration are still unfinished
+Four-lane CNN accelerator for ECE 180DA/DW. Four neighboring output positions
+share one filter weight per MAC issue.
 
-## 1. Requirements
+## Requirements
 
 - Verilator 5.x
 - GNU Make
-- A C++20 compiler such as G++ 11 or newer
+- C++20 compiler, such as G++ 11+
 - Python 3
 
-Run the commands below in WSL or Linux
+Run commands from Linux or WSL.
 
-## 2. Run all tests
-
-From the repository root:
+## Setup and test
 
 ```bash
 cd OoOFinalProject-Files
+python3 tb/run_tests.py --lint
 python3 tb/run_tests.py
 ```
 
-The runner stops if a test fails
-Each successful test prints PASS
-Build files are saved in `build/` and logs in `test_results/`
+The runner stops at the first failure. Build products are written to `build/`;
+logs are written to `test_results/`.
 
-For lint checks only:
+## Results
 
 ```bash
-python3 tb/run_tests.py --lint
+cd OoOFinalProject-Files
+python3 tb/run_tests.py acc_top --lint
+python3 tb/run_tests.py acc_top
 ```
 
-## 3. Run an individual test
+The passing run prints:
 
-Run these from `OoOFinalProject-Files`
+```text
+tb_acc_top: E2E cycles=94041
+tb_accelerator_top: PASS full dataflow and CSR completion
+```
 
-| Test | What it checks | Command |
-| --- | --- | --- |
-| MAC | Signed multiplication and addition | `python3 tb/run_tests.py acc_mac_unit` |
-| Accumulator | Reset, clear, enable and hold | `python3 tb/run_tests.py acc_accumulator` |
-| PE array | Four lanes, shared weights and lane enables | `python3 tb/run_tests.py acc_pe_array` |
-| Requantization and ReLU | Bias, shifts, ReLU and clipping | `python3 tb/run_tests.py acc_requant_relu` |
-| Pooling | Maximum of four values | `python3 tb/run_tests.py acc_pool2x2` |
-| Tile scratchpad | Bank writes, reads and synchronous timing | `python3 tb/run_tests.py acc_tile_scratchpad` |
-| Convolution scheduler | Coordinates, stalls and layer completion | `python3 tb/run_tests.py acc_conv_schedule` |
-| Operand stage | Pixel routing and weight alignment | `python3 tb/run_tests.py acc_operand_stage` |
-| Memory subsystem | Loading, patch fills, features, errors and reset | `python3 tb/run_tests.py acc_memory_subsystem` |
-| Integrated Phase 2 | Matching pixels, weights and MAC sums under delays and stalls | `python3 tb/run_tests.py acc_phase2` |
+| Test | Result |
+| --- | ---: |
+| Full synthetic inference (`tb_acc_top`) | 94,041 cycles |
 
-The Phase 2 test uses preloaded Conv2 features and does not test full CNN inference
-## 4. Recorded test results
-
-All ten testbenches passed Verilator lint and simulation in the recorded runs
-Nine final simulations ran on Windows
-The integrated test passed in WSL using Verilator 5.048 and G++ 11.4
-Rerun the tests after copying or changing the code
-
-| Integrated run | Accepted four-lane taps | Completed reductions |
-| --- | ---: | ---: |
-| Conv1, image offset 0x400 | 10800 | 432 |
-| Conv2, preloaded features | 3600 | 48 |
-| Conv1 after reset, image offset 0 | 10800 | 432 |
-
-The test checked pixels, weights and MAC sums while responses were delayed and the output stalled
-The WSL build reported a Make clock-skew warning, but the simulation finished with PASS
-
-## 5. Still unfinished
-
-- Full CNN inference and comparison with the course golden model
-- Computed Conv1 pooled outputs feeding Conv2 without testbench preloading
-- Job control, FC, argmax and processor/result/debug connections
-- Synthesis, FPGA resource use and timing checks
-
-The Phase 2 fixture models downstream result acceptance rather than testing the final hardware writeback
-The 40-bit internal sums still need to match the reference arithmetic when narrowed
+The cycle count includes loading, Conv1/Pool1, Conv2/Pool2, FC/argmax, result
+writes, and CSR completion. It is a functional simulation result, not an FPGA
+timing claim.
