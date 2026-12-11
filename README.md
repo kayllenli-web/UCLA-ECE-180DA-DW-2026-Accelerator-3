@@ -45,3 +45,30 @@ tb_accelerator_top: PASS full dataflow and CSR completion
 The cycle count includes loading, Conv1/Pool1, Conv2/Pool2, FC/argmax, result
 writes, and CSR completion. It is a functional simulation result, not an FPGA
 timing claim.
+
+To reproduce the controller-stage timing and test two consecutive jobs without
+resetting the accelerator, run these commands from `OoOFinalProject-Files`:
+
+```bash
+python3 tb/run_tests.py acc_report_timing --lint
+python3 tb/run_tests.py acc_report_timing
+```
+
+The timing test checks that both jobs write the same ten logits, prediction,
+and completion marker. Matching results across runs checks repeatability; it
+does not compare those values with an independent CNN reference. Stage counts
+depend on the synthetic memory responder and the controller-state boundaries.
+
+## Known limitations
+
+- The top-level tests do not compare the final logits or prediction with an
+  independent CNN reference. The older golden-vector testbench uses different
+  interfaces and is not included in the current test runner.
+- The actual backend, memory subsystem, and accelerator have not been tested
+  together. Compatibility with the course's two-port image-memory description
+  remains unverified.
+- The accelerator writes results to local storage, but the top-level interface
+  does not expose a processor result-read port or a separate busy output. The
+  result-store error output is not connected to the controller.
+- The available simulation results do not establish FPGA resource use,
+  frequency, or timing.
