@@ -80,7 +80,7 @@ module acc_memory_subsystem
     logic tile_layer2_q;
     act_t patch_data_q;
     int unsigned patch_u, patch_v, patch_ic, patch_addr, weight_addr;
-    int unsigned limit_words, fc_weight_addr;
+    int unsigned limit_words, fc_weight_addr, fc_activation_addr;
     logic feature_bad, patch_bad, weight_bad, fc_bad;
 
     // =================================================================
@@ -133,15 +133,23 @@ module acc_memory_subsystem
             : offset_q + (2*int'(tile_index_q.py)+patch_u)*IMG_W + 2*int'(tile_index_q.px)+patch_v;
         patch_bad = tile_layer2_q ? patch_addr >= P1_ELEMS : patch_addr >= IMG_MEM_BYTES;
         if (tile_layer2_q && patch_addr < P1_ELEMS) patch_bad |= !b_valid_q[patch_addr];
-        weight_addr = (weight_layer2_i ? WGT_CONV2_BASE : WGT_CONV1_BASE)
-            + ((int'(weight_index_i.oc)*(weight_layer2_i ? C1_OC : IMG_C)+int'(weight_index_i.ic))*C1_K+int'(weight_index_i.ky))*C1_K+int'(weight_index_i.kx);
+        // Conv2 weights are stored as [output channel][kernel row]
+        // [kernel column][input channel]. Conv1 has one input channel.
+        weight_addr = weight_layer2_i
+            ? WGT_CONV2_BASE + ((int'(weight_index_i.oc)*C2_K + int'(weight_index_i.ky))*C2_K
+                                + int'(weight_index_i.kx))*C1_OC + int'(weight_index_i.ic)
+            : WGT_CONV1_BASE + (int'(weight_index_i.oc)*C1_K + int'(weight_index_i.ky))*C1_K
+                             + int'(weight_index_i.kx);
         weight_bad = int'(weight_index_i.oc) >= C1_OC || int'(weight_index_i.ic) >= (weight_layer2_i ? C1_OC : IMG_C)
             || int'(weight_index_i.ky) >= C1_K || int'(weight_index_i.kx) >= C1_K || weight_addr >= WGT_MEM_BYTES;
         feature_bad = !((feature_wr_sel_i == MEM_ACT_A && int'(feature_wr_addr_i) < ACT_A_BYTES)
             || (feature_wr_sel_i == MEM_ACT_B && int'(feature_wr_addr_i) < ACT_B_BYTES));
         fc_weight_addr = WGT_FC_BASE + int'(fc_class_i)*FLAT + int'(fc_input_i);
+        // FC weights use height-width-channel flattening; feature memory stores
+        // Pool2 channel first. Convert the FC input index when reading features.
+        fc_activation_addr = (int'(fc_input_i) % C2_OC)*P2_H*P2_W + int'(fc_input_i)/C2_OC;
         fc_bad = int'(fc_class_i) >= FC_O || int'(fc_input_i) >= FLAT
-            || fc_weight_addr >= WGT_MEM_BYTES || !b_valid_q[ACT_B_ADDR_W'(fc_input_i)];
+            || fc_weight_addr >= WGT_MEM_BYTES || !b_valid_q[ACT_B_ADDR_W'(fc_activation_addr)];
     end
 
     // =================================================================
@@ -276,7 +284,7 @@ module acc_memory_subsystem
             if (fc_req_valid_i && fc_req_ready_o) begin
                 fc_rsp_valid_o <= 1;
                 fc_error_o <= fc_bad;
-                fc_activation_o <= fc_bad ? '0 : b_q[ACT_B_ADDR_W'(fc_input_i)];
+                fc_activation_o <= fc_bad ? '0 : b_q[ACT_B_ADDR_W'(fc_activation_addr)];
                 fc_weight_o <= fc_bad ? '0 : wgt_q[fc_weight_addr];
             end
             if (result_wr_valid_i && result_wr_ready_o) res_q[result_wr_addr_i] <= result_wr_data_i;

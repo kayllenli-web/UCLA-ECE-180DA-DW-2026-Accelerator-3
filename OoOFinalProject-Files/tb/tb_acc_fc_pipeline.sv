@@ -13,8 +13,12 @@ module tb_acc_fc_pipeline;
     function automatic longint signed expected_logit(input int class_index);
         longint signed total;
         total = longint'(PAR_FC_B) + longint'(class_index);
-        for (int input_index = 0; input_index < FLAT; input_index++)
-            total += longint'(feature_byte(input_index)) * longint'(weight_byte(WGT_FC_BASE + class_index*FLAT + input_index));
+        for (int input_index = 0; input_index < FLAT; input_index++) begin
+            int feature_index;
+            // Flattened FC indices are HWC, while the fixture stores CHW.
+            feature_index = (input_index % C2_OC)*P2_H*P2_W + input_index/C2_OC;
+            total += longint'(feature_byte(feature_index)) * longint'(weight_byte(WGT_FC_BASE + class_index*FLAT + input_index));
+        end
         return total;
     endfunction
 

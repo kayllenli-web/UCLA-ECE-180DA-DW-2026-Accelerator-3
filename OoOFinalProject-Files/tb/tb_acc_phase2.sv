@@ -21,8 +21,11 @@ module tb_acc_phase2;
         if (out_valid && out_ready) begin
             int weight_addr, input_addr, expected_input;
             int signed expected_weight;
-            weight_addr = (layer2 ? WGT_CONV2_BASE : WGT_CONV1_BASE)
-                + ((int'(out_index.oc)*(layer2 ? C1_OC : IMG_C)+int'(out_index.ic))*5+int'(out_index.ky))*5+int'(out_index.kx);
+            weight_addr = layer2
+                ? WGT_CONV2_BASE + ((int'(out_index.oc)*C2_K + int'(out_index.ky))*C2_K
+                                    + int'(out_index.kx))*C1_OC + int'(out_index.ic)
+                : WGT_CONV1_BASE + (int'(out_index.oc)*C1_K + int'(out_index.ky))*C1_K
+                                 + int'(out_index.kx);
             expected_weight = int'(weight_byte(weight_addr));
             if (aligned_weight !== 8'(expected_weight)) $fatal(1, "Wrong weight");
             for (int lane = 0; lane < 4; lane++) begin
