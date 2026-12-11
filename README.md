@@ -58,17 +58,3 @@ The timing test checks that both jobs write the same ten logits, prediction,
 and completion marker. Matching results across runs checks repeatability; it
 does not compare those values with an independent CNN reference. Stage counts
 depend on the synthetic memory responder and the controller-state boundaries.
-
-## Known limitations
-
-- The top-level tests do not compare the final logits or prediction with an
-  independent CNN reference. The older golden-vector testbench uses different
-  interfaces and is not included in the current test runner.
-- The actual backend, memory subsystem, and accelerator have not been tested
-  together. Compatibility with the course's two-port image-memory description
-  remains unverified.
-- The accelerator writes results to local storage, but the top-level interface
-  does not expose a processor result-read port or a separate busy output. The
-  result-store error output is not connected to the controller.
-- The available simulation results do not establish FPGA resource use,
-  frequency, or timing.
